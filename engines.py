@@ -12,7 +12,7 @@ CONFIG_PATH = Path.home() / ".config" / "selection-translate" / "config.json"
 DEFAULT_CONFIG = {
     "engine": "google",
     "deepl_key": "",
-    "ignore_apps": ["firefox"],
+    "ignore_apps": [],        # apps where selections are ignored (window class substrings)
     "my_language": "tr",      # everything is translated into this language...
     "second_language": "en",  # ...unless it already is in it; then into this one
 }

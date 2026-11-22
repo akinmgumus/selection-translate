@@ -12,7 +12,8 @@ usable with [any language DeepL supports](#use-it-with-your-language).
   covers the text you selected
 - Fixes PDF copy artefacts before translating (broken lines, `optimi-⏎zation`)
 - Mouse selections only — keyboard selections (Shift+arrows, Ctrl+A) are ignored
-- Skips Firefox by default (use a browser extension there); configurable
+- Works in browsers too — switch it off per browser if you already use a
+  translation extension there
 - On/off with **Ctrl+Super+↑ / Ctrl+Super+↓** (Super = Windows key)
 
 Translations come from the **DeepL API** (bring your own free key). Without a
@@ -64,6 +65,21 @@ The config is re-read on every translation; no restart needed.
 500,000 characters; your account page shows your exact limit). Every character
 you send counts, including spaces. When the quota is used up DeepL stops
 answering until the next month — nothing is charged.
+
+## Settings
+
+Press **Ctrl+Super+→** (or open **"Selection Translate: Languages"** from the
+Activities search):
+
+![Settings window](images/settings-window.png)
+
+- **Engine** — DeepL (paste your key) or Google Translate (free, no key)
+- **My language / Second language** — see [Use it with your language](#use-it-with-your-language)
+- **Translate in browsers** — every browser found on your computer is listed and
+  switched on. Untick a browser if you already use a translation extension there
+  (e.g. Simple Translate in Firefox), so the two don't both pop up.
+
+Changes apply immediately; no restart needed.
 
 ## Engines and automatic fallback
 
@@ -132,7 +148,7 @@ codes from DeepL's
 |---|---|---|
 | `engine` | `"deepl"` or `"google"` | `"google"` |
 | `deepl_key` | your DeepL API key | — |
-| `ignore_apps` | apps where selections are ignored (matched against the window's class name, e.g. `firefox`, `code`) | `["firefox"]` |
+| `ignore_apps` | apps where selections are ignored (matched against the window's class name, e.g. `firefox`, `code`); browser checkboxes in the settings window edit this list | `[]` |
 | `my_language` | language every selection is translated into | `"tr"` |
 | `second_language` | target when the text is already in `my_language` | `"en"` |
 

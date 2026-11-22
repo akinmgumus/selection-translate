@@ -156,14 +156,14 @@ def test_deepl_used_when_configured(fake_post):
 
 def test_load_config_defaults_when_missing(tmp_path):
     assert load_config(tmp_path / "nope.json") == {
-        "engine": "google", "deepl_key": "", "ignore_apps": ["firefox"],
+        "engine": "google", "deepl_key": "", "ignore_apps": [],
         "my_language": "tr", "second_language": "en"}
 
 
 def test_load_config_keeps_default_ignore_list_when_not_set(tmp_path):
     f = tmp_path / "c.json"
     f.write_text('{"engine": "deepl", "deepl_key": "k:fx"}')
-    assert load_config(f)["ignore_apps"] == ["firefox"]
+    assert load_config(f)["ignore_apps"] == []  # default: translate everywhere
 
 
 def test_german_reader_gets_german(fake_get):

@@ -123,7 +123,8 @@ def test_running_pid_reports_holder(tmp_path, monkeypatch):
     handle.close()
 
 
-def test_selection_in_firefox_is_ignored():
+def test_selection_in_firefox_is_ignored(monkeypatch):
+    monkeypatch.setattr(st, "load_config", lambda: {"ignore_apps": ["firefox"]})
     app = st.App()
     app.root = FakeRoot(mask=st.Gdk.ModifierType.BUTTON1_MASK)
     app.x11 = FakeX11("firefox_firefox")
@@ -208,4 +209,22 @@ def test_settings_window_requires_key_for_deepl(tmp_path):
     assert w.save() is False
     assert "key" in w.error.get_text().lower()
     assert not cfg.exists()
+    w.destroy()
+
+
+def test_settings_window_browser_checkboxes(tmp_path):
+    import json
+    import settings_window
+    cfg = tmp_path / "config.json"
+    cfg.write_text(json.dumps({"ignore_apps": ["code", "firefox"]}))
+    w = settings_window.SettingsWindow(
+        config_path=cfg, languages=[("en-us", "English"), ("tr", "Turkish")],
+        browsers=[("firefox", "Firefox"), ("google-chrome", "Google Chrome")])
+    w.engine.set_active_id("google")
+    assert not w.browser_checks["firefox"].get_active()      # ignored -> unchecked
+    assert w.browser_checks["google-chrome"].get_active()    # not ignored -> checked
+    w.browser_checks["firefox"].set_active(True)
+    w.browser_checks["google-chrome"].set_active(False)
+    assert w.save() is True
+    assert json.loads(cfg.read_text())["ignore_apps"] == ["code", "google-chrome"]
     w.destroy()

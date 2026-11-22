@@ -1,4 +1,4 @@
-"""Settings window (Ctrl+Super+Right): engine, DeepL key, my/second language."""
+"""Settings window (Ctrl+Super+Right): engine, DeepL key, languages, browsers."""
 import subprocess
 from pathlib import Path
 
@@ -7,6 +7,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gtk  # noqa: E402
 
+from browsers import apply_browser_choices, browser_enabled, installed_browsers  # noqa: E402
 from engines import CONFIG_PATH, base_language, load_config  # noqa: E402
 from languages import fetch_languages, normalize_code, save_languages  # noqa: E402
 
@@ -18,13 +19,17 @@ ENGINES = (("deepl", "DeepL (API key)"), ("google", "Google Translate (free, no 
 
 class SettingsWindow(Gtk.Window):
     def __init__(self, config_path: Path = CONFIG_PATH,
-                 languages: list[tuple[str, str]] | None = None):
+                 languages: list[tuple[str, str]] | None = None,
+                 browsers: list[tuple[str, str]] | None = None):
         super().__init__(title="Selection Translate — Settings")
         self.config_path = Path(config_path)
         config = load_config(self.config_path)
         self.names = {}
         langs = languages if languages is not None else fetch_languages(config)
         self.names = dict(langs)
+        self.ignore_apps = list(config.get("ignore_apps") or [])
+        if browsers is None:
+            browsers = installed_browsers(ignore_apps=self.ignore_apps)
 
         self.set_border_width(14)
         self.set_resizable(False)
@@ -59,9 +64,27 @@ class SettingsWindow(Gtk.Window):
             grid.attach(label, 0, row, 1, 1)
             grid.attach(widget, 1, row, 1, 1)
 
+        # Browsers: checked = we translate there; unchecked = left to the
+        # browser's own translation extension.
+        self.browser_checks: dict[str, Gtk.CheckButton] = {}
+        next_row = 5
+        if browsers:
+            title = Gtk.Label(xalign=0, margin_top=6)
+            title.set_markup("<b>Translate in browsers</b>\n"
+                             "<small>Turn off where you already use a translation extension.</small>")
+            grid.attach(title, 0, next_row, 2, 1)
+            box = Gtk.Box(spacing=18)
+            for match, name in browsers:
+                check = Gtk.CheckButton(label=name)
+                check.set_active(browser_enabled(match, self.ignore_apps))
+                self.browser_checks[match] = check
+                box.pack_start(check, False, False, 0)
+            grid.attach(box, 0, next_row + 1, 2, 1)
+            next_row += 2
+
         self.error = Gtk.Label(xalign=0)
         self.error.get_style_context().add_class("error")
-        grid.attach(self.error, 0, 5, 2, 1)
+        grid.attach(self.error, 0, next_row, 2, 1)
 
         buttons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
         cancel = Gtk.Button(label="Cancel")
@@ -71,7 +94,7 @@ class SettingsWindow(Gtk.Window):
         save.connect("clicked", self._on_save_clicked)
         buttons.pack_start(cancel, False, False, 0)
         buttons.pack_start(save, False, False, 0)
-        grid.attach(buttons, 0, 6, 2, 1)
+        grid.attach(buttons, 0, next_row + 1, 2, 1)
 
         self.add(grid)
         self.connect("key-press-event", self._on_key)
@@ -98,7 +121,9 @@ class SettingsWindow(Gtk.Window):
             self.error.set_text("Please choose both languages.")
             return False
         engine = self.engine.get_active_id()
-        extra = {"engine": engine}
+        choices = {match: check.get_active() for match, check in self.browser_checks.items()}
+        extra = {"engine": engine,
+                 "ignore_apps": apply_browser_choices(self.ignore_apps, choices)}
         if engine == "deepl":
             key = self.key.get_text().strip()
             if not key:
