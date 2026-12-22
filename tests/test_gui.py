@@ -100,11 +100,11 @@ def test_disabled_ignores_selections_and_hides_popup():
     app.root = FakeRoot(mask=st.Gdk.ModifierType.BUTTON1_MASK)
     app.x11 = FakeX11("Evince")
     app.popup.show_loading("hello", -10000, -10000, -10000)
-    app.set_enabled(False)
+    app.set_mode("off")
     assert not app.popup.get_visible()
     app._on_selection_changed(app.primary, None)
     assert not app.pending
-    app.set_enabled(True)
+    app.set_mode("selection")
     app._on_selection_changed(app.primary, None)
     assert app.pending
     app.popup.destroy()

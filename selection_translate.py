@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Selection Translate: select text anywhere (e.g. a PDF in Evince) and a popup
-shows its translation into `my_language` (default Turkish); text already in
+"""Selection Translate: select text anywhere (e.g. a PDF in Evince), or put the
+Reading Frame over it, and see its translation into `my_language` (default Turkish); text already in
 that language goes to `second_language` (default English). See README.
 
 Run:  python3 selection_translate.py [--debug]   start (stays in the background)
-      python3 selection_translate.py --on          turn on (starts it if not running)
+      python3 selection_translate.py --on          ask for a method and turn it on
       python3 selection_translate.py --off         turn off (pause; no popups)
       python3 selection_translate.py --settings    choose languages
 """
@@ -26,12 +26,15 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("GdkX11", "3.0")
 from gi.repository import Gdk, GdkX11, GLib, Gtk, Pango  # noqa: E402,F401
 
+from chooser import AreaPicker, Chooser  # noqa: E402
 from engines import TranslateError, load_config, translate_auto  # noqa: E402
+from frame_logic import missing_packages  # noqa: E402
 from input_rules import is_ignored_app, is_mouse_selection, selection_anchor  # noqa: E402
 from placement import place_popup, popup_width  # noqa: E402
 from textclean import clean_pdf_text, should_translate  # noqa: E402
 
 LOCK_PATH = Path.home() / ".cache" / "selection-translate.lock"
+MODE_PATH = Path.home() / ".cache" / "selection-translate.mode"  # method used last
 TICK_MS = 25           # how often we look at the mouse (fast enough to catch quick clicks/taps)
 STABLE_SECONDS = 0.3   # selection must stay unchanged this long after mouse release
 MAX_HEIGHT_RATIO = 0.6
@@ -225,10 +228,38 @@ class X11Probe:
                     self._x.XFree(ptr)
 
 
-class App:
-    """Watches the PRIMARY selection and drives the popup."""
+def last_mode() -> str:
+    """The method used last: "selection" or "frame"."""
+    try:
+        return "frame" if MODE_PATH.read_bytes().strip() == b"frame" else "selection"
+    except OSError:
+        return "selection"
 
-    def __init__(self):
+
+def remember_mode(mode: str) -> None:
+    try:
+        MODE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        MODE_PATH.write_text(mode)
+    except OSError as exc:
+        log(f"could not remember the method: {exc!r}")
+
+
+def make_frame(area: tuple[int, int, int, int], on_close):
+    from frame_window import Frame  # here, so mouse selection works without numpy and PIL
+    return Frame(area, on_close)
+
+
+class App:
+    """Turns one method on at a time; for mouse selection it watches the PRIMARY
+    selection and drives the popup, for the frame it owns the Frame window.
+
+    mode: "selection", "frame" or "off".
+    """
+
+    def __init__(self, mode: str = "selection"):
+        self.mode = mode
+        self.frame = None
+        self.question = None  # the dimmed screen while it is open (Chooser or AreaPicker)
         self.primary = Gtk.Clipboard.get(Gdk.SELECTION_PRIMARY)
         self.primary.connect("owner-change", self._on_selection_changed)
         self.popup = Popup(on_closed=self._on_popup_closed)
@@ -236,7 +267,6 @@ class App:
         self.changed_at = 0.0
         self.last_text: str | None = None
         self.request_id = 0
-        self.enabled = True
         self.press_pos: tuple[int, int] | None = None    # where the last mouse press began
         self.release_pos: tuple[int, int] | None = None  # where it ended
         self.last_release_at: float | None = None
@@ -248,13 +278,70 @@ class App:
         self.root = Gdk.get_default_root_window()
         GLib.timeout_add(TICK_MS, self._tick)
 
-    def set_enabled(self, enabled: bool) -> None:
-        self.enabled = enabled
-        self.pending = False
-        if not enabled:
-            self.popup.close_popup()
-        log("enabled" if enabled else "disabled")
+    @property
+    def enabled(self) -> bool:
+        return self.mode == "selection"
 
+    # --- choosing a method ----------------------------------------------------
+    def set_mode(self, mode: str, area: tuple[int, int, int, int] | None = None) -> None:
+        """Turn on "selection" or "frame" (with the drawn area), or "off"; ends the old one."""
+        self.pending = False
+        if mode != "selection":
+            self.popup.close_popup()
+        if self.frame is not None:
+            self.frame.close()
+            self.frame = None
+        self.mode = mode
+        if mode == "frame":
+            try:
+                self.frame = make_frame(area, self._on_frame_closed)
+            except Exception as exc:
+                log(f"frame failed: {exc!r}")
+                self.mode = "off"
+                notify("The Reading Frame could not be opened")
+                return
+        if mode != "off":
+            remember_mode(mode)
+        log(f"mode: {mode}")
+
+    def turn_off(self) -> None:
+        if self.question is not None:
+            self.question.finish(None)
+        self.set_mode("off")
+        notify("Translate: OFF")
+
+    def ask(self) -> None:
+        """Dim the screen and ask which method to use."""
+        if self.question is not None:
+            return
+        self.popup.close_popup()
+        if self.frame is not None:
+            self.frame.suspend()
+        missing = missing_packages()
+        command = "sudo apt install " + " ".join(missing) if missing else ""
+        self.question = Chooser(self._on_method_chosen, last_mode(), command)
+
+    def _on_method_chosen(self, method: str | None) -> None:
+        self.question = None
+        if method == "frame":
+            self.question = AreaPicker(self._on_area_drawn)
+        elif method == "selection":
+            self.set_mode("selection")
+            notify("Translate: mouse selection ON")
+        elif self.frame is not None:
+            self.frame.resume()
+
+    def _on_area_drawn(self, area: tuple[int, int, int, int] | None) -> None:
+        self.question = None
+        if area is not None:
+            self.set_mode("frame", area)
+        elif self.frame is not None:
+            self.frame.resume()
+
+    def _on_frame_closed(self) -> None:
+        self.turn_off()
+
+    # --- mouse selection --------------------------------------------------------
     def _on_selection_changed(self, clipboard, _event):
         if not self.enabled or clipboard.get_owner() is not None:
             return  # paused, or selection made inside our own popup
@@ -421,20 +508,20 @@ def main(argv: list[str]) -> int:
     css.load_from_data(CSS)
     Gtk.StyleContext.add_provider_for_screen(
         Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-    app = App()
+    # At login (no argument) mouse selection starts quietly; "--on" asks first.
+    app = App(mode="off" if "--on" in argv else "selection")
 
-    def switch(enabled: bool) -> bool:
-        app.set_enabled(enabled)
-        notify("Translate: ON" if enabled else "Translate: OFF")
+    def on_signal(action) -> bool:
+        action()
         return True  # keep the signal handler installed
 
-    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, switch, True)
-    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, switch, False)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, on_signal, app.ask)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, on_signal, app.turn_off)
     for sig in (signal.SIGINT, signal.SIGTERM):
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, Gtk.main_quit)
     if "--on" in argv:
-        notify("Translate: ON")
-    log("running; select some text")
+        app.ask()
+    log("running")
     Gtk.main()
     return 0
 
