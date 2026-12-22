@@ -55,10 +55,11 @@ for action, combo, label in SHORTCUTS:
     gs("set", schema, "command", f'{py} "{app}" --{action}')
     gs("set", schema, "binding", combo)
 gs("set", KEY, "custom-keybindings", str(paths))
-print("Shortcuts: Ctrl+Super+Up = on, Ctrl+Super+Down = off, Ctrl+Super+Right = languages.")
+print("Shortcuts: Ctrl+Super+Up = choose a method, Ctrl+Super+Down = off, Ctrl+Super+Right = languages.")
 EOF
 fi
 
-# Start it now (if it is already running this just switches it on).
-setsid nohup "$PY" "$APP" --on >/dev/null 2>&1 < /dev/null &
+# Start it now with mouse selection (does nothing if it is already running).
+setsid nohup "$PY" "$APP" >/dev/null 2>&1 < /dev/null &
 echo "Selection Translate is running. Select text with the mouse to translate it."
+command -v tesseract >/dev/null || echo "For the Reading Frame also run: sudo apt install tesseract-ocr python3-numpy python3-pil"

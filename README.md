@@ -2,7 +2,8 @@
 
 Select text with the mouse anywhere on your Linux desktop — a PDF in Evince,
 a terminal, an editor — and a small popup shows its translation right under
-the selection. Built for reading English technical papers in Turkish — and
+the selection. Where text can't be selected (scanned pages, pictures),
+put the **Reading Frame** over it instead. Built for reading English technical papers in Turkish — and
 usable with [any language DeepL supports](#use-it-with-your-language).
 
 - Text in **any language → your language**, and your language → a second
@@ -14,7 +15,9 @@ usable with [any language DeepL supports](#use-it-with-your-language).
 - Mouse selections only — keyboard selections (Shift+arrows, Ctrl+A) are ignored
 - Works in browsers too — switch it off per browser if you already use a
   translation extension there
-- On/off with **Ctrl+Super+↑ / Ctrl+Super+↓** (Super = Windows key)
+- **Reading Frame**: a see-through frame that translates whatever text is inside it
+- **Ctrl+Super+↑** asks which method to use, **Ctrl+Super+↓** turns it off
+  (Super = Windows key)
 
 Translations come from the **DeepL API** (bring your own free key). Without a
 key it falls back to Google Translate's free web endpoint, which is noticeably
@@ -28,6 +31,15 @@ less fluent.
 ```bash
 sudo apt install python3-gi gir1.2-gtk-3.0 python3-requests libnotify-bin
 ```
+
+For the Reading Frame (optional; mouse selection works without these):
+
+```bash
+sudo apt install tesseract-ocr python3-numpy python3-pil
+```
+
+It reads English out of the box. To read your own language too, add its Tesseract
+package, e.g. `tesseract-ocr-tur` for Turkish or `tesseract-ocr-deu` for German.
 
 ## Install
 
@@ -130,12 +142,39 @@ codes from DeepL's
 (`de`, `ja`, `en-gb`, `pt-pt`, …). If DeepL does not support your language, set
 `"engine": "google"`.
 
-## Usage
+## Choosing a method
+
+Press **Ctrl+Super+↑**. The screen dims and asks; use **← →** and **Enter**, or click.
+**Esc** cancels. The method you used last is already highlighted.
+
+![Choosing a method](images/choose-method.png)
+
+## Reading Frame
+
+![Reading Frame](images/reading-frame.png)
+
+1. Choose **Reading Frame** and drag a rectangle, like an area screenshot.
+2. Drag the frame by its tab onto the text. While it is unlocked, drag an edge or
+   corner to resize it, like a folder window.
+3. Hold still: after about half a second the translation appears under the frame.
+   Clicks and scrolling inside the frame go to the document underneath.
+
+On the tab: the **padlock** locks the size (the border then moves the frame instead),
+the **switch** pauses translating, and **×** closes the frame.
+
+- Nothing is sent while the frame, or the text under it, is moving, and the same
+  text is not sent twice in a row.
+- The text is read on your computer by [Tesseract](https://github.com/tesseract-ocr/tesseract);
+  only the text goes to the translation engine, never the picture, and nothing is saved.
+- Put the frame around whole lines and one column. Equations and text over photos
+  are often misread; if it is too unsure, it says so instead of translating.
+
+## Mouse selection
 
 - Select a word, sentence or paragraph **with the mouse** and release.
 - Close the popup: **Esc**, click anywhere else, click **×**, or select something new.
 - **Copy** copies the translation; you can also select text inside the popup.
-- On / off: **Ctrl+Super+↑ / ↓**, the Activities launchers, or
+- Choose a method / turn off: **Ctrl+Super+↑ / ↓**, the Activities launchers, or
   `python3 selection_translate.py --on | --off`. A notification confirms.
 - Settings (engine, key, languages): **Ctrl+Super+→** or
   `python3 selection_translate.py --settings`.
@@ -176,7 +215,11 @@ python3 -m pytest -q
 
 | File | Role |
 |---|---|
-| `selection_translate.py` | GTK app: watches the selection, mouse and Esc; shows the popup |
+| `selection_translate.py` | GTK app: turns one method on at a time; mouse selection and its popup |
+| `chooser.py` | the dimmed "which method?" screen, and drawing the frame's rectangle |
+| `frame_window.py` | the Reading Frame: border, tab, translation panel |
+| `frame_logic.py` | frame rules: resizing, staying on the screen, noticing movement |
+| `ocr.py` | picture → text with Tesseract |
 | `engines.py` | DeepL / Google calls and the two-language direction |
 | `textclean.py` | PDF text clean-up and "worth translating?" filter |
 | `placement.py` | popup size and position |

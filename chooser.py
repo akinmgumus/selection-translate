@@ -175,6 +175,10 @@ class Chooser(Dimmed):
 
     def on_draw(self, win, cr) -> bool:
         super().on_draw(win, cr)
+        first = self.cards["selection"]      # dark sheet, so the words stay readable
+        rounded(cr, first.x - 36, first.y - 74, 2 * CARD_W + CARD_GAP + 72, CARD_H + 138, 22)
+        cr.set_source_rgba(0.07, 0.07, 0.09, 0.93)
+        cr.fill()
         for method, card in self.cards.items():
             self._draw_card(cr, method, card)
         x, y = self.cards["selection"].x, self.cards["selection"].y

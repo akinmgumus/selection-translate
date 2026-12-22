@@ -26,7 +26,7 @@ GLOW = 12                 # how far the glow reaches outside the border, px
 SIDE = GLOW + BAND        # window edge -> inside: left, right and bottom
 TOP = TAB_H + BAND        # window edge -> inside: top
 PANEL_MIN_W, PANEL_MIN_H = 280, 90
-PANEL_CHROME = 22         # text margins and border around the panel's label
+PANEL_BORDER = 2          # the panel's border: 1 px on both sides
 
 CSS = b"""
 .st-panel { background-color: @theme_base_color; border: 1px solid #7b5cff; font-size: 110%; }
@@ -75,8 +75,9 @@ class Panel(Gtk.Window):
         width = max(frame.w + 2 * BAND, PANEL_MIN_W)
         self.scroller.show_all()
         self.label.set_text(text)
-        self.label.set_size_request(width - PANEL_CHROME, -1)
-        wanted = self.label.get_preferred_height_for_width(width - PANEL_CHROME)[1] + PANEL_CHROME
+        self.label.set_size_request(-1, -1)
+        # GTK counts the label's own margins in both the width and the height here
+        wanted = self.label.get_preferred_height_for_width(width - PANEL_BORDER)[1] + PANEL_BORDER
         screen = Gdk.Display.get_default().get_monitor_at_point(
             frame.x + frame.w // 2, frame.y + frame.h // 2).get_workarea()
         width = min(width, screen.width)
@@ -90,7 +91,7 @@ class Panel(Gtk.Window):
             y = screen.y + screen.height - height
         self.scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.NEVER if height >= wanted
                                  else Gtk.PolicyType.AUTOMATIC)
-        self.scroller.set_size_request(width - 2, height - 2)
+        self.scroller.set_size_request(width - PANEL_BORDER, height - PANEL_BORDER)
         self.area = Rect(x, y, width, height)
         self.resize(width, height)
         self.move(x, y)

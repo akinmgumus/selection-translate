@@ -7,7 +7,8 @@ pkill -f selection_translate.py || true
 rm -f "$HOME/.config/autostart/selection-translate.desktop" \
       "$HOME/.local/share/applications/selection-translate-on.desktop" \
       "$HOME/.local/share/applications/selection-translate-off.desktop" \
-      "$HOME/.local/share/applications/selection-translate-settings.desktop"
+      "$HOME/.local/share/applications/selection-translate-settings.desktop" \
+      "$HOME/.cache/selection-translate.mode"
 
 if command -v gsettings >/dev/null; then
   python3 - <<'EOF'
